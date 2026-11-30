@@ -47,7 +47,7 @@ npm run format      # Code mit Prettier formatieren
 | **`npm run format:check`**    | Formatierung aller Dateien mit Prettier prüfen (`prettier --check .`)                   |
 | **`npm run protocol:export`** | Eingechecktes JSON Schema des Protokolls neu erzeugen (`protocol/protocol.schema.json`) |
 
-Optionale Umgebungsvariablen: `PORT`, `CORS_ORIGIN` (kommaseparierte Origins), `RECONNECT_GRACE_MS`, `ROOM_TTL_MS`.
+Optionale Umgebungsvariablen: `PORT`, `CORS_ORIGIN` (kommaseparierte Origins), `RECONNECT_GRACE_MS` (Reconnect-Frist, Standard 5 Minuten) und `ROOM_TTL_MS` (Räume ohne Aktivität werden danach entfernt, Standard 60 Minuten).
 
 ## Protokoll
 
@@ -74,6 +74,8 @@ Client und Server sprechen über Socket.IO. Der Vertrag steht in [`protocol.ts`]
 - Nach dem letzten Stich, beim Abgehen direkt nach dem Melden, wertet der Server die Runde und schreibt `scores` fort. `roundResult` zeigt allen `outcome` (`made`, `failed`, `abgehen`) und je Partei `trickPoints` (gerundet, mit letztem Stich und gedrücktem Dabb), `meldPoints`, `meldsCounted` (verfallen ohne Stich oder bei verfehltem Gebot) und `delta`. Beim Abgehen enthält `delta` der Gegner die 10 Punkte je Spieler am Tisch. Dazu kommt das Ereignis `roundScored`.
 - Nach der Abrechnung bietet `availableActions` jedem Sitz `{ type: 'readyForNextRound' }` an, bis er bestätigt hat. Wer schon bestätigt hat, steht in `readySeats`. Mit der letzten Bestätigung teilt der Server frisch gemischt die nächste Runde aus, der Geber rückt einen Sitz weiter, die Punktestände bleiben. Das Ack dieser letzten Bestätigung nennt schon die Version nach dem Austeilen. Den Geber der ersten Runde lost der Server aus.
 - Das Spiel endet nach einer Abrechnung, sobald eine Partei allein vorn mindestens 1000 Punkte hat. Bei geteilter Spitze folgt eine weitere Runde. Danach steht das Spiel in `terminated`, `winners` nennt die Siegerpartei (eine Liste mit genau einem Eintrag), `scores` den Endstand und `roundResult` die letzte Wertung, dazu das Ereignis `gameFinished`. Ein abgebrochenes Spiel trägt stattdessen `abortReason`.
+- Verbindungsabbrüche: In der Lobby wird der Sitz sofort frei, wie bei `room:leave`. Im laufenden Spiel bleibt er reserviert, alle sehen ihn in `seats` als getrennt, und mit `session:resume { sessionId }` übernimmt ein neuer Socket den Sitz samt voller `PlayerView`. Wartet das Spiel auf einen getrennten Sitz (er ist am Zug oder hat die nächste Runde noch nicht bestätigt), ruht es. Ist er seit seiner Trennung länger als `RECONNECT_GRACE_MS` weg, bricht der Server das Spiel ab (`abortReason: 'PLAYER_LEFT'`, Ereignis `gameAborted`), ebenso sofort beim Verlassen per `room:leave`. Eine Verbindung hält höchstens einen Sitz je Raum, ein zweiter `room:join` in denselben Raum wird mit `ALREADY_IN_ROOM` abgelehnt.
+- Aufräumen: Beendete und abgebrochene Spiele bleiben noch `RECONNECT_GRACE_MS` lang nach der letzten Aktivität sichtbar und werden dann entfernt, ebenso jeder Raum ohne Aktivität seit `ROOM_TTL_MS`. Danach antwortet der Server auf `session:resume` und `room:leave` mit `SESSION_NOT_FOUND`.
 - Der Server setzt damit das ganze Protokoll um, von der Lobby bis zum Spielende.
 
 ## Git Commit-Konventionen
