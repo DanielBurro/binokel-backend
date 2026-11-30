@@ -6,6 +6,9 @@ export interface DisconnectCommand {
 }
 
 export interface DisconnectPort {
-  /** Markiert den Sitz als getrennt, sofern er noch an dieser Verbindung hängt. */
+  /**
+   * Markiert den Sitz im laufenden Spiel als getrennt, sofern er noch an dieser Verbindung hängt.
+   * In der Lobby wird der Sitz frei wie bei `leaveRoom`.
+   */
   disconnect(command: DisconnectCommand): Promise<void>;
 }

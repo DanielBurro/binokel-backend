@@ -333,16 +333,62 @@ describe('RoomService', () => {
       expect(ofKind(services.messages, 'unsubscribe')).toEqual([]);
     });
 
-    it('lässt auch getrennte Spieler die Lobby verlassen', async () => {
+    it('gibt in der Lobby den Sitz einer getrennten Verbindung sofort frei', async () => {
       const services = createTestServices();
       const [host, ben] = await lobby(services, ['Anna', 'Ben']);
+      services.messages.length = 0;
+
+      await services.rooms.disconnect({ sessionId: ben.sessionId, connectionId: 'conn-1' });
+
+      expect(services.repository.rooms.get(host.roomId)!.seats[1]).toBeNull();
+      expect(services.messages).toEqual([
+        { kind: 'unsubscribe', connectionId: 'conn-1', roomId: host.roomId },
+        {
+          kind: 'roomState',
+          roomId: host.roomId,
+          view: {
+            roomId: host.roomId,
+            config,
+            seats: [{ displayName: 'Anna', connected: true }, null, null],
+          },
+        },
+      ]);
+      await expect(
+        services.rooms.resumeSession({ sessionId: ben.sessionId, connectionId: 'conn-neu' }),
+      ).resolves.toEqual({ ok: false, code: 'SESSION_NOT_FOUND' });
+
+      const cem = joined(
+        await services.rooms.joinRoom({
+          roomId: host.roomId,
+          displayName: 'Cem',
+          connectionId: 'conn-2',
+        }),
+      );
+      expect(cem.seat).toBe(1);
+    });
+
+    it('löscht eine Lobby, deren letzte Verbindung abbricht', async () => {
+      const services = createTestServices();
+      const [host] = await lobby(services, ['Anna']);
+
+      await services.rooms.disconnect({ sessionId: host.sessionId, connectionId: 'conn-0' });
+
+      expect(services.repository.rooms.has(host.roomId)).toBe(false);
+    });
+
+    it('lässt auch getrennte Spieler ein laufendes Spiel verlassen', async () => {
+      const services = createTestServices();
+      const [host, ben] = await lobby(services, ['Anna', 'Ben', 'Cem']);
       await services.rooms.disconnect({ sessionId: ben.sessionId, connectionId: 'conn-1' });
       services.messages.length = 0;
 
       await services.rooms.leaveRoom({ sessionId: ben.sessionId });
 
       expect(ofKind(services.messages, 'unsubscribe')).toEqual([]);
-      expect(services.repository.rooms.get(host.roomId)!.seats[1]).toBeNull();
+      expect(services.repository.rooms.get(host.roomId)!.game).toMatchObject({
+        phase: 'terminated',
+        abortReason: 'PLAYER_LEFT',
+      });
     });
 
     it('meldet unbekannte Sessions beim Wiederaufnehmen', async () => {

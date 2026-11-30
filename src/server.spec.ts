@@ -861,7 +861,7 @@ describe('Socket.IO-Durchstich', () => {
     await anna.emit('room:create', { displayName: 'Anna', config });
 
     await expect(
-      ben.waitFor<RoomView>('room:state', (view) => view.seats[0]?.connected === false),
+      ben.waitFor<RoomView>('room:state', (view) => view.seats[0] === null),
     ).resolves.toMatchObject({ roomId: first.roomId });
   });
 

@@ -72,6 +72,16 @@ export function createRoomService({
     return { ok: true, roomId: saved.id, seat, sessionId };
   }
 
+  /** Gibt einen Sitz in der Lobby frei; der letzte Spieler nimmt den Raum mit. */
+  async function vacateLobbySeat(room: Room, seat: Seat): Promise<void> {
+    const vacated = withSeat(room, seat, null);
+    if (isEmpty(vacated)) {
+      await store.delete(room.id);
+    } else {
+      publishRoom(broadcaster, await store.save(vacated));
+    }
+  }
+
   return {
     async createRoom({ displayName, config, connectionId }) {
       const validation = validateGameConfig(config);
@@ -126,12 +136,7 @@ export function createRoomService({
         if (occupant.connectionId !== null) broadcaster.unsubscribe(occupant.connectionId, room.id);
 
         if (room.game === null) {
-          const vacated = withSeat(room, seat, null);
-          if (isEmpty(vacated)) {
-            await store.delete(room.id);
-          } else {
-            publishRoom(broadcaster, await store.save(vacated));
-          }
+          await vacateLobbySeat(room, seat);
         } else {
           // Der Sitz bleibt belegt, damit die übrigen Spieler das beendete Spiel weiter sehen.
           const saved = await store.save(withSeat(room, seat, { ...occupant, connectionId: null }));
@@ -150,6 +155,11 @@ export function createRoomService({
         // Hat der Spieler den Sitz schon über eine neue Verbindung übernommen, bleibt er verbunden.
         if (occupant.connectionId !== connectionId) return;
         broadcaster.unsubscribe(connectionId, room.id);
+        // In der Lobby gibt es keinen Spielstand zu halten, der Sitz wird sofort frei.
+        if (room.game === null) {
+          await vacateLobbySeat(room, seat);
+          return;
+        }
         publishRoom(
           broadcaster,
           await store.save(withSeat(room, seat, { ...occupant, connectionId: null })),
