@@ -466,6 +466,7 @@
                   "INVALID_CONFIG",
                   "ROOM_NOT_FOUND",
                   "ROOM_FULL",
+                  "ALREADY_IN_ROOM",
                   "SESSION_NOT_FOUND",
                   "NOT_IN_ROOM",
                   "RATE_LIMITED",

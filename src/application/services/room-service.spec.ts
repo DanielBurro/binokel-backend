@@ -167,6 +167,20 @@ describe('RoomService', () => {
       ]);
     });
 
+    it('lehnt einen zweiten Sitz für dieselbe Verbindung ab', async () => {
+      const services = createTestServices();
+      const [host] = await lobby(services, ['Anna', 'Ben']);
+
+      await expect(
+        services.rooms.joinRoom({
+          roomId: host.roomId,
+          displayName: 'Ben 2',
+          connectionId: 'conn-1',
+        }),
+      ).resolves.toEqual({ ok: false, code: 'ALREADY_IN_ROOM' });
+      expect(services.repository.rooms.get(host.roomId)!.seats[2]).toBeNull();
+    });
+
     it('lehnt Beitritte in einen vollen Raum ab', async () => {
       const services = createTestServices();
       const [host] = await lobby(services, ['Anna', 'Ben', 'Cem']);

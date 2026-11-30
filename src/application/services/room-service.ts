@@ -108,6 +108,10 @@ export function createRoomService({
     joinRoom({ roomId, displayName, connectionId }) {
       return store.exclusive(normalizeRoomId(roomId), async (room): Promise<RoomJoinedResult> => {
         if (room === undefined) return failure('ROOM_NOT_FOUND');
+        // Eine Verbindung hält höchstens einen Sitz je Raum, sonst füllte ein Client ihn allein.
+        if (room.seats.some((occupant) => occupant?.connectionId === connectionId)) {
+          return failure('ALREADY_IN_ROOM');
+        }
         // Sitzvergabe nach Beitrittsreihenfolge; ein in der Lobby freigewordener Sitz zuerst.
         const seat = room.game === null ? room.seats.indexOf(null) : -1;
         if (seat === -1) return failure('ROOM_FULL');

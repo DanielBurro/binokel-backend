@@ -41,6 +41,7 @@ export const ERROR_MESSAGES: Readonly<Record<ProtocolErrorCode, string>> = {
   INVALID_CONFIG: 'Diese Spielkonfiguration wird nicht unterstützt.',
   ROOM_NOT_FOUND: 'Raum nicht gefunden.',
   ROOM_FULL: 'Der Raum ist voll.',
+  ALREADY_IN_ROOM: 'Du sitzt bereits in diesem Raum.',
   SESSION_NOT_FOUND: 'Sitzung nicht gefunden.',
   NOT_IN_ROOM: 'Du bist in keinem Raum.',
   RATE_LIMITED: 'Zu viele Nachrichten, bitte kurz warten.',
