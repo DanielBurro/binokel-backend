@@ -21,11 +21,13 @@ describe('createInMemoryRoomRepository', () => {
     await repository.save(room);
 
     await expect(repository.get('ABCDEF')).resolves.toBe(room);
+    await expect(repository.listIds()).resolves.toEqual(['ABCDEF']);
     await expect(repository.findBySession('s-1')).resolves.toBe(room);
     await expect(repository.findBySession('fremd')).resolves.toBeUndefined();
 
     await repository.delete('ABCDEF');
     await expect(repository.get('ABCDEF')).resolves.toBeUndefined();
+    await expect(repository.listIds()).resolves.toEqual([]);
     await expect(repository.findBySession('s-1')).resolves.toBeUndefined();
   });
 });

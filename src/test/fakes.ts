@@ -12,6 +12,7 @@ import type { RoomView } from '../application/projection/room-view';
 import { createGameService } from '../application/services/game-service';
 import { createRoomService } from '../application/services/room-service';
 import { createRoomStore } from '../application/services/room-store';
+import { createRoomSweeper } from '../application/services/room-sweeper';
 
 /** Testhilfen ohne Netzwerk; nicht Teil des Builds. */
 
@@ -43,6 +44,9 @@ export function createFakeRoomRepository(): RoomRepositoryPort & {
     rooms,
     async get(roomId) {
       return rooms.get(roomId);
+    },
+    async listIds() {
+      return [...rooms.keys()];
     },
     async findBySession(sessionId) {
       return [...rooms.values()].find((room) => findSession(room, sessionId) !== null);
@@ -80,6 +84,9 @@ export function createFakeClock(start = 1_000): ClockPort & { advance(ms: number
 /** Mischt nicht; so ist die Kartenverteilung im Test vorhersagbar. */
 export const identityShuffler: ShufflerPort = { shuffle: (items) => [...items] };
 
+export const TEST_RECONNECT_GRACE_MS = 60_000;
+export const TEST_ROOM_TTL_MS = 600_000;
+
 export function createTestServices(roomIds: readonly string[] = []) {
   const repository = createFakeRoomRepository();
   const clock = createFakeClock();
@@ -93,5 +100,13 @@ export function createTestServices(roomIds: readonly string[] = []) {
     games,
     clock,
   });
-  return { repository, clock, messages, store, games, rooms };
+  const sweeper = createRoomSweeper({
+    store,
+    games,
+    broadcaster,
+    clock,
+    reconnectGraceMs: TEST_RECONNECT_GRACE_MS,
+    roomTtlMs: TEST_ROOM_TTL_MS,
+  });
+  return { repository, clock, messages, store, games, rooms, sweeper };
 }
