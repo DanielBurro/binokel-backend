@@ -26,6 +26,8 @@ const config: GameConfig = {
 };
 
 const ACK_TIMEOUT_MS = 2_000;
+const RECONNECT_GRACE_MS = 60_000;
+const ROOM_TTL_MS = 600_000;
 
 interface TestClient {
   readonly socket: Socket;
@@ -39,7 +41,10 @@ let url: string;
 const clients: Socket[] = [];
 
 async function start(overrides: ServerOverrides = {}): Promise<void> {
-  server = createBinokelServer({ corsOrigins: '*' }, { shuffler: identityShuffler, ...overrides });
+  server = createBinokelServer(
+    { corsOrigins: '*', reconnectGraceMs: RECONNECT_GRACE_MS, roomTtlMs: ROOM_TTL_MS },
+    { shuffler: identityShuffler, ...overrides },
+  );
   url = `http://127.0.0.1:${await server.listen(0, '127.0.0.1')}`;
 }
 
