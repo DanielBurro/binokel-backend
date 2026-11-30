@@ -13,7 +13,7 @@ import { BID_STEP, MAX_BID, OPENING_BID } from './bidding';
 import { activeSeat, createGame, type GameState } from './game-state';
 import { concretize, seededRandom } from '../../test/random-bot';
 import { SYSTEM, type IntentResult } from './intents';
-import { legalIntents } from './legal-intents';
+import { awaitedSeats, legalIntents } from './legal-intents';
 import { bestMelds } from '../melds/best-melds';
 
 const configFor = (playerCount: PlayerCount, deckSize: DeckSize): GameConfig => ({
@@ -174,6 +174,7 @@ describe('legalIntents', () => {
             // Genau ein Sitz ist am Zug, alle anderen dürfen denselben Zug nicht ausführen.
             expect(offers.filter((offer) => offer.length > 0)).toHaveLength(1);
             expect(activeSeat(state)).toBe(active);
+            expect(awaitedSeats(state)).toEqual([active]);
             const offer = offers[active];
             const intent = concretize(
               offer[which % offer.length],
@@ -196,6 +197,7 @@ describe('legalIntents', () => {
           expect(state.round?.dabbStatus).toBe('discarded');
           expect(state.phase).toBe('score');
           expect(activeSeat(state)).toBeNull();
+          expect(awaitedSeats(state)).toEqual(seatsOf(state));
         }),
       );
     });
@@ -213,5 +215,29 @@ describe('legalIntents', () => {
         }),
       );
     });
+  });
+});
+
+describe('awaitedSeats', () => {
+  const config = configFor(3, 40);
+
+  it('wartet vor der ersten Runde und nach einem Abbruch auf niemanden', () => {
+    const aborted = ok(
+      applyIntent(started(config, 0), SYSTEM, { type: 'abortGame', reason: 'PLAYER_LEFT' }),
+    );
+
+    expect(awaitedSeats(createGame(config, 0))).toEqual([]);
+    expect(awaitedSeats(aborted)).toEqual([]);
+  });
+
+  it('wartet beim Reizen nur auf den Sitz am Zug', () => {
+    expect(awaitedSeats(started(config, 0))).toEqual([2]);
+  });
+
+  it('wartet in der Abrechnung auf alle, die noch nicht bestätigt haben', () => {
+    const state = started(config, 0);
+    const scoring: GameState = { ...state, phase: 'score', round: { ...state.round!, ready: [1] } };
+
+    expect(awaitedSeats(scoring)).toEqual([0, 2]);
   });
 });
