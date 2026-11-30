@@ -59,7 +59,12 @@ describe('RoomService', () => {
         id: 'ROOM01',
         config,
         seats: [
-          { sessionId: 'session-1', displayName: 'Anna', connectionId: 'conn-0' },
+          {
+            sessionId: 'session-1',
+            displayName: 'Anna',
+            connectionId: 'conn-0',
+            disconnectedAt: null,
+          },
           null,
           null,
         ],
@@ -238,7 +243,11 @@ describe('RoomService', () => {
 
       const room = services.repository.rooms.get(host.roomId)!;
       expect(room.game).toMatchObject({ phase: 'terminated', abortReason: 'PLAYER_LEFT' });
-      expect(room.seats[1]).toMatchObject({ displayName: 'Ben', connectionId: null });
+      expect(room.seats[1]).toMatchObject({
+        displayName: 'Ben',
+        connectionId: null,
+        disconnectedAt: 1_000,
+      });
       expect(ofKind(services.messages, 'playerView').map((m) => m.connectionId)).toEqual([
         'conn-0',
         'conn-2',
@@ -278,11 +287,19 @@ describe('RoomService', () => {
       const services = createTestServices();
       const [host, ben] = await lobby(services, ['Anna', 'Ben', 'Cem']);
 
+      services.clock.advance(500);
+
       await services.rooms.disconnect({ sessionId: ben.sessionId, connectionId: 'conn-alt' });
-      expect(services.repository.rooms.get(host.roomId)!.seats[1]?.connectionId).toBe('conn-1');
+      expect(services.repository.rooms.get(host.roomId)!.seats[1]).toMatchObject({
+        connectionId: 'conn-1',
+        disconnectedAt: null,
+      });
 
       await services.rooms.disconnect({ sessionId: ben.sessionId, connectionId: 'conn-1' });
-      expect(services.repository.rooms.get(host.roomId)!.seats[1]?.connectionId).toBeNull();
+      expect(services.repository.rooms.get(host.roomId)!.seats[1]).toMatchObject({
+        connectionId: null,
+        disconnectedAt: 1_500,
+      });
       expect(ofKind(services.messages, 'playerView').at(-1)?.view.seats[1].connected).toBe(false);
     });
 
@@ -302,6 +319,10 @@ describe('RoomService', () => {
         roomId: host.roomId,
         seat: 1,
         replacedConnectionId: null,
+      });
+      expect(services.repository.rooms.get(host.roomId)!.seats[1]).toMatchObject({
+        connectionId: 'conn-neu',
+        disconnectedAt: null,
       });
       expect(services.messages[0]).toEqual({
         kind: 'subscribe',
@@ -395,10 +416,13 @@ describe('RoomService', () => {
       const [host, ben] = await lobby(services, ['Anna', 'Ben', 'Cem']);
       await services.rooms.disconnect({ sessionId: ben.sessionId, connectionId: 'conn-1' });
       services.messages.length = 0;
+      services.clock.advance(500);
 
       await services.rooms.leaveRoom({ sessionId: ben.sessionId });
 
       expect(ofKind(services.messages, 'unsubscribe')).toEqual([]);
+      // Die Frist läuft seit der Trennung, nicht seit dem Verlassen.
+      expect(services.repository.rooms.get(host.roomId)!.seats[1]?.disconnectedAt).toBe(1_000);
       expect(services.repository.rooms.get(host.roomId)!.game).toMatchObject({
         phase: 'terminated',
         abortReason: 'PLAYER_LEFT',

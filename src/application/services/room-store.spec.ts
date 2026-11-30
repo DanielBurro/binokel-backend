@@ -7,7 +7,11 @@ import { createRoomStore } from './room-store';
 const room: Room = {
   id: 'ABCDEF',
   config: { playerCount: 3, deckSize: 40, specialRules: NO_SPECIAL_RULES, mode: 'classic' },
-  seats: [{ sessionId: 's-0', displayName: 'Anna', connectionId: 'c-0' }, null, null],
+  seats: [
+    { sessionId: 's-0', displayName: 'Anna', connectionId: 'c-0', disconnectedAt: null },
+    null,
+    null,
+  ],
   game: null,
   lastActivityAt: 0,
 };

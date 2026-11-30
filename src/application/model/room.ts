@@ -13,6 +13,8 @@ export interface RoomSeat {
   readonly displayName: string;
   /** null, solange der Sitz getrennt ist. */
   readonly connectionId: ConnectionId | null;
+  /** Zeitpunkt der Trennung laut ClockPort, null solange verbunden. Startet die Reconnect-Frist. */
+  readonly disconnectedAt: number | null;
 }
 
 /** Sitzungsdaten liegen hier und nicht im GameState, damit die Engine frei davon bleibt. */

@@ -86,6 +86,12 @@ export function createTestServices(roomIds: readonly string[] = []) {
   const { broadcaster, messages } = createRecordingBroadcaster();
   const store = createRoomStore(repository, clock);
   const games = createGameService({ store, broadcaster, shuffler: identityShuffler });
-  const rooms = createRoomService({ store, ids: createSequentialIds(roomIds), broadcaster, games });
+  const rooms = createRoomService({
+    store,
+    ids: createSequentialIds(roomIds),
+    broadcaster,
+    games,
+    clock,
+  });
   return { repository, clock, messages, store, games, rooms };
 }

@@ -19,6 +19,7 @@ import type { LeaveRoomPort } from '../ports/inbound/leave-room.port';
 import type { ResumeSessionPort, SessionResumed } from '../ports/inbound/resume-session.port';
 import { failure } from '../ports/inbound/service-error';
 import type { GameBroadcasterPort } from '../ports/outbound/game-broadcaster.port';
+import type { ClockPort } from '../ports/outbound/clock.port';
 import type { IdGeneratorPort } from '../ports/outbound/id-generator.port';
 import type { GameService } from './game-service';
 import { publishRoom } from './publish-room';
@@ -38,6 +39,7 @@ export interface RoomServiceDeps {
   readonly ids: IdGeneratorPort;
   readonly broadcaster: GameBroadcasterPort;
   readonly games: GameService;
+  readonly clock: ClockPort;
 }
 
 /** Raum-IDs werden ohne Rücksicht auf Groß- und Kleinschreibung angenommen. */
@@ -54,6 +56,7 @@ export function createRoomService({
   ids,
   broadcaster,
   games,
+  clock,
 }: RoomServiceDeps): RoomService {
   /** Belegt den Sitz und startet das Spiel, sobald der Raum voll ist. */
   async function seatPlayer(
@@ -63,7 +66,9 @@ export function createRoomService({
     connectionId: ConnectionId,
   ): Promise<RoomJoined> {
     const sessionId = ids.sessionId();
-    const saved = await store.save(withSeat(room, seat, { sessionId, displayName, connectionId }));
+    const saved = await store.save(
+      withSeat(room, seat, { sessionId, displayName, connectionId, disconnectedAt: null }),
+    );
     broadcaster.subscribe(connectionId, saved.id);
     publishRoom(broadcaster, saved);
     if (isFull(saved)) {
@@ -126,7 +131,9 @@ export function createRoomService({
           const replaced = occupant.connectionId === connectionId ? null : occupant.connectionId;
           if (replaced !== null) broadcaster.unsubscribe(replaced, room.id);
 
-          const saved = await store.save(withSeat(room, seat, { ...occupant, connectionId }));
+          const saved = await store.save(
+            withSeat(room, seat, { ...occupant, connectionId, disconnectedAt: null }),
+          );
           broadcaster.subscribe(connectionId, saved.id);
           // Alle sehen den Sitz wieder verbunden, der Zurückgekehrte erhält den vollen Zustand.
           publishRoom(broadcaster, saved);
@@ -143,7 +150,13 @@ export function createRoomService({
           await vacateLobbySeat(room, seat);
         } else {
           // Der Sitz bleibt belegt, damit die übrigen Spieler das beendete Spiel weiter sehen.
-          const saved = await store.save(withSeat(room, seat, { ...occupant, connectionId: null }));
+          const saved = await store.save(
+            withSeat(room, seat, {
+              ...occupant,
+              connectionId: null,
+              disconnectedAt: occupant.disconnectedAt ?? clock.now(),
+            }),
+          );
           if (room.game.phase === 'terminated') {
             publishRoom(broadcaster, saved);
           } else {
@@ -166,7 +179,9 @@ export function createRoomService({
         }
         publishRoom(
           broadcaster,
-          await store.save(withSeat(room, seat, { ...occupant, connectionId: null })),
+          await store.save(
+            withSeat(room, seat, { ...occupant, connectionId: null, disconnectedAt: clock.now() }),
+          ),
         );
       });
     },

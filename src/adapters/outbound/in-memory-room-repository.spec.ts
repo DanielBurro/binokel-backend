@@ -6,7 +6,11 @@ import { createInMemoryRoomRepository } from './in-memory-room-repository';
 const room: Room = {
   id: 'ABCDEF',
   config: { playerCount: 3, deckSize: 40, specialRules: NO_SPECIAL_RULES, mode: 'classic' },
-  seats: [null, { sessionId: 's-1', displayName: 'Ben', connectionId: null }, null],
+  seats: [
+    null,
+    { sessionId: 's-1', displayName: 'Ben', connectionId: null, disconnectedAt: 500 },
+    null,
+  ],
   game: null,
   lastActivityAt: 0,
 };

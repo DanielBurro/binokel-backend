@@ -55,6 +55,7 @@ export function createBinokelServer(
     ids: overrides.ids ?? createCryptoIdGenerator(),
     broadcaster,
     games,
+    clock,
   });
   attachSocketIoAdapter(io, { rooms, moves: games });
 
