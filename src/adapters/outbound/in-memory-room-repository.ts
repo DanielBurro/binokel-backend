@@ -8,6 +8,9 @@ export function createInMemoryRoomRepository(): RoomRepositoryPort {
     async get(roomId) {
       return rooms.get(roomId);
     },
+    async listIds() {
+      return [...rooms.keys()];
+    },
     async findBySession(sessionId) {
       for (const room of rooms.values()) {
         if (findSession(room, sessionId) !== null) return room;

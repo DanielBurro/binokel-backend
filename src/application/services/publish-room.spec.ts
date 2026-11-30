@@ -16,9 +16,9 @@ const room: Room = {
   id: 'ROOM01',
   config,
   seats: [
-    { sessionId: 's-0', displayName: 'Anna', connectionId: 'conn-0' },
-    { sessionId: 's-1', displayName: 'Ben', connectionId: null },
-    { sessionId: 's-2', displayName: 'Cem', connectionId: 'conn-2' },
+    { sessionId: 's-0', displayName: 'Anna', connectionId: 'conn-0', disconnectedAt: null },
+    { sessionId: 's-1', displayName: 'Ben', connectionId: null, disconnectedAt: 500 },
+    { sessionId: 's-2', displayName: 'Cem', connectionId: 'conn-2', disconnectedAt: null },
   ],
   game: createGame(config, 0),
   lastActivityAt: 0,

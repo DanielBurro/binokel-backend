@@ -6,6 +6,7 @@ export const SERVICE_ERROR_CODES = [
   'INVALID_CONFIG',
   'ROOM_NOT_FOUND',
   'ROOM_FULL',
+  'ALREADY_IN_ROOM',
   'SESSION_NOT_FOUND',
 ] as const;
 export type ServiceErrorCode = (typeof SERVICE_ERROR_CODES)[number];

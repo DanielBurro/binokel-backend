@@ -19,6 +19,8 @@ export interface RoomStore {
   /** Speichert mit aktuellem Zeitstempel und liefert den gespeicherten Raum. */
   save(room: Room): Promise<Room>;
   delete(roomId: RoomId): Promise<void>;
+  /** Momentaufnahme ohne Sperre; jeder Raum ist danach unter seiner Sperre neu zu laden. */
+  roomIds(): Promise<readonly RoomId[]>;
 }
 
 export function createRoomStore(
@@ -47,5 +49,6 @@ export function createRoomStore(
       return stamped;
     },
     delete: (roomId) => repository.delete(roomId),
+    roomIds: () => repository.listIds(),
   };
 }

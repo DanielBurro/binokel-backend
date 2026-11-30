@@ -43,3 +43,13 @@ export function legalIntents(state: GameState, seat: Seat): readonly LegalIntent
       return [];
   }
 }
+
+/**
+ * Sitze, auf deren Zug das Spiel wartet: der Sitz am Zug, in der Abrechnung alle, die die nächste
+ * Runde noch nicht bestätigt haben. Ist einer davon getrennt, ruht das Spiel (Studienarbeit FA-05).
+ */
+export function awaitedSeats(state: GameState): Seat[] {
+  return Array.from({ length: state.config.playerCount }, (_, seat) => seat).filter(
+    (seat) => legalIntents(state, seat).length > 0,
+  );
+}

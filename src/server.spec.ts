@@ -26,6 +26,8 @@ const config: GameConfig = {
 };
 
 const ACK_TIMEOUT_MS = 2_000;
+const RECONNECT_GRACE_MS = 60_000;
+const ROOM_TTL_MS = 600_000;
 
 interface TestClient {
   readonly socket: Socket;
@@ -39,7 +41,10 @@ let url: string;
 const clients: Socket[] = [];
 
 async function start(overrides: ServerOverrides = {}): Promise<void> {
-  server = createBinokelServer({ corsOrigins: '*' }, { shuffler: identityShuffler, ...overrides });
+  server = createBinokelServer(
+    { corsOrigins: '*', reconnectGraceMs: RECONNECT_GRACE_MS, roomTtlMs: ROOM_TTL_MS },
+    { shuffler: identityShuffler, ...overrides },
+  );
   url = `http://127.0.0.1:${await server.listen(0, '127.0.0.1')}`;
 }
 
@@ -849,6 +854,74 @@ describe('Socket.IO-Durchstich', () => {
     });
   });
 
+  it('bricht ab, wenn der Sitz am Zug die Reconnect-Frist über getrennt bleibt, und räumt auf', async () => {
+    await server.close();
+    let now = 1_000_000;
+    await start({ clock: { now: () => now }, sweepIntervalMs: 10 });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { roomId, players, sessions } = await fullRoom();
+    const [anna, , cem] = players;
+
+    // Sitz 2 ist am Zug; das Spiel ruht, die anderen sehen ihn getrennt.
+    cem.socket.disconnect();
+    await anna.waitFor<PlayerView>('game:state', (view) => !view.seats[2].connected);
+    now += RECONNECT_GRACE_MS;
+
+    await expect(
+      anna.waitFor<GameEventBatch>('game:events', (batch) => batch.version === 2),
+    ).resolves.toEqual({ version: 2, events: [{ type: 'gameAborted', reason: 'PLAYER_LEFT' }] });
+    await expect(anna.waitFor('game:state', stateWith(2))).resolves.toMatchObject({
+      phase: 'terminated',
+      abortReason: 'PLAYER_LEFT',
+    });
+
+    // Nach einer weiteren Frist ist der Raum entfernt.
+    now += RECONNECT_GRACE_MS;
+    await vi.waitFor(
+      () => expect(log).toHaveBeenCalledWith(expect.stringContaining(`entfernt: [${roomId}]`)),
+      { timeout: ACK_TIMEOUT_MS },
+    );
+    const cemAgain = await client();
+    await expect(
+      cemAgain.emit('session:resume', { sessionId: sessions[2] }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'SESSION_NOT_FOUND' } });
+  });
+
+  it('gibt in der Lobby den Sitz einer abgebrochenen Verbindung sofort frei', async () => {
+    const anna = await client();
+    const created = roomJoinedAckSchema.parse(
+      await anna.emit('room:create', { displayName: 'Anna', config }),
+    );
+    if (!created.ok) throw new Error(created.error.code);
+    const ben = await client();
+    await ben.emit('room:join', { roomId: created.roomId, displayName: 'Ben' });
+
+    ben.socket.disconnect();
+
+    await expect(
+      anna.waitFor<RoomView>('room:state', (view) => view.seats[1] === null),
+    ).resolves.toMatchObject({ roomId: created.roomId });
+    const cem = await client();
+    await expect(
+      cem.emit('room:join', { roomId: created.roomId, displayName: 'Cem' }),
+    ).resolves.toMatchObject({ ok: true, seat: 1 });
+  });
+
+  it('lehnt einen zweiten Sitz derselben Verbindung im selben Raum ab', async () => {
+    const anna = await client();
+    const created = roomJoinedAckSchema.parse(
+      await anna.emit('room:create', { displayName: 'Anna', config }),
+    );
+    if (!created.ok) throw new Error(created.error.code);
+
+    await expect(
+      anna.emit('room:join', { roomId: created.roomId, displayName: 'Anna 2' }),
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'ALREADY_IN_ROOM', message: 'Du sitzt bereits in diesem Raum.' },
+    });
+  });
+
   it('löst beim Wechsel in einen anderen Raum die alte Sitzung', async () => {
     const anna = await client();
     const first = roomJoinedAckSchema.parse(
@@ -861,7 +934,7 @@ describe('Socket.IO-Durchstich', () => {
     await anna.emit('room:create', { displayName: 'Anna', config });
 
     await expect(
-      ben.waitFor<RoomView>('room:state', (view) => view.seats[0]?.connected === false),
+      ben.waitFor<RoomView>('room:state', (view) => view.seats[0] === null),
     ).resolves.toMatchObject({ roomId: first.roomId });
   });
 
